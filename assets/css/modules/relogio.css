@@ -8,9 +8,8 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  max-height: 60px;
+  max-height: 30px;
   border: none;
-  background: none;
 }
 
 .relogio-hora {
