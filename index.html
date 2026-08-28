@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="assets/css/modules/aniverssarios.css" />
     <link rel="stylesheet" href="assets/css/modules/planejamento.css" />
     <link rel="stylesheet" href="assets/css/modules/calendario.css" />
+    <link rel="stylesheet" href="assets/css/modules/relogio.css" />
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="assets/js/main.js"></script>
@@ -65,10 +66,15 @@
     <main id="dashboard-app" class="dashboard-grid hidden">
       <!-- COLUNA 1 -->
       <aside class="coluna">
-        <div style="height: 80px">
+        <div style="height: 60px; margin: 20px auto; ">
           <img src="./assets/logo.png" height="80px" alt="Logo" />
         </div>
 
+        <div class="widget" id="widget-relogio">
+          <div class="relogio-hora" id="relogio-hora">00:00:00</div>
+          <div class="relogio-data" id="relogio-data">Carregando...</div>
+        </div>
+        
         <div class="widget" id="widget-calendario">
           <div class="container-calendario">
             <div class="calendario-header">
@@ -285,8 +291,9 @@
             <!-- O JavaScript vai injetar a lista aqui -->
           </ul>
         </div>
+
         <!-- Card Financeiro -->
-        <div class="widget financeiro">
+        <div class="widget">
           <div class="fin-header">
             <h3>💱 Finance Tracker</h3>
             <button
@@ -310,7 +317,12 @@
       </aside>
 
       <!--  WIDGET: PLANEJAMENTO SEMANAL MACRO -->
-      <section class="planejamento-semanal">
+      <section class="planejamento-semanal collapsed">
+        <div class="semana-header" id="toggle-semana">
+          <h5>Visão Macro da Semana</h5>
+          <span class="icon-toggle">▼</span>
+        </div>
+        
         <div class="semana-grid">
           <!-- CARD: SEGUNDA -->
           <div class="dia-card" data-dia="segunda">

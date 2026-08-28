@@ -60,7 +60,7 @@ function inicializarGrade() {
     if (!gradeDia) return;
     gradeDia.innerHTML = '';
 
-    for (let horaDec = 8; horaDec < 18.5; horaDec += 0.5) {
+    for (let horaDec = 8; horaDec < 22; horaDec += 0.5) {
       const h = Math.floor(horaDec);
       const m = (horaDec % 1 === 0) ? '00' : '30';
       const horaFormatada = `${h.toString().padStart(2, '0')}:${m}`;

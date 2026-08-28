@@ -22,7 +22,7 @@
   border-radius: 4px;
   display: flex;
   flex-direction: column;
-  min-height: 220px;
+  min-height: 218px;
 }
 
 /* Destaque para o dia atual */
@@ -133,6 +133,42 @@
 
 .btn-deletar-foco:hover {
   color: #ef4444;
+}
+
+.semana-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: margin 0.5s ease;
+}
+
+.semana-header h5 {
+  color: var(--text-title);
+  margin: 0;
+}
+
+.icon-toggle {
+  transition: transform 0.3s ease;
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.9rem;
+}
+
+/* =========================================
+   ESTADO COLAPSADO (FECHADO)
+========================================= */
+
+.planejamento-semanal.collapsed .semana-grid {
+  display: none;
+}
+
+.planejamento-semanal.collapsed .semana-header {
+  margin-bottom: 0;
+}
+
+.planejamento-semanal.collapsed .icon-toggle {
+  transform: rotate(180deg);
 }
 
 

@@ -134,6 +134,20 @@ export function iniciarEventosPlanejamento() {
       }
     });
   }
+
+  // =====================================
+  // TOGGLE: ABRIR E FECHAR O PLANEJAMENTO
+  // =====================================
+  const headerToggle = document.getElementById('toggle-semana');
+  const containerSemana = document.querySelector('.planejamento-semanal');
+
+  if (headerToggle && containerSemana) {
+    headerToggle.addEventListener('click', () => {
+      // O toggle liga e desliga a classe automaticamente a cada clique
+      containerSemana.classList.toggle('collapsed');
+    });
+  }
+
 }
 
 // =====================================
