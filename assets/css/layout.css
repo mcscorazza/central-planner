@@ -16,7 +16,7 @@ body {
   grid-template-columns: 1fr 2.5fr 1.25fr 1fr;
   /* Linha 1 (colunas) fica com o que sobra da tela; linha 2 (semana) com a altura do conteúdo */
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 2px;
+  gap: 8px;
   height: 100vh;
   padding: 8px;
   box-sizing: border-box;
@@ -35,7 +35,7 @@ body {
 
 /* Widgets elásticos dividem a altura da coluna, mas nunca encolhem até sumir.
    :where() zera a especificidade para .collapsed e o layout mobile sobrescreverem. */
-:where(#widget-consultas, #widget-cursos, #widget-aniversarios, .widget.financeiro) {
+:where(#widget-consultas, #widget-cursos, #widget-aniversarios, #widget-financeiro) {
   min-height: 150px;
 }
 

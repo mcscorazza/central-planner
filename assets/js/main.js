@@ -12,6 +12,7 @@ import { carregarCursos, iniciarEventosCursos } from './modules/courses.js';
 import { carregarAniversarios, iniciarEventosAniversarios } from './modules/aniversaries.js';
 import { renderizarCalendario } from './modules/calendar.js';
 import { carregarPlanejamento, iniciarEventosPlanejamento, iniciarRecolhimentoSemana, destacarDiaAtual } from './modules/planning.js';
+import { iniciarRelogio } from './modules/relogio.js';
 
 const telaLogin = document.getElementById('tela-login');
 const dashboardApp = document.getElementById('dashboard-app');
@@ -103,6 +104,7 @@ iniciarEventosCursos();
 iniciarEventosAniversarios();
 iniciarEventosPlanejamento();
 iniciarRecolhimentoSemana();
+iniciarRelogio();
 destacarDiaAtual();
 
 

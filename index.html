@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="assets/css/modules/planejamento.css" />
     <link rel="stylesheet" href="assets/css/modules/calendario.css" />
     <link rel="stylesheet" href="assets/css/modules/toast.css" />
+    <link rel="stylesheet" href="assets/css/modules/relogio.css" />
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="assets/js/main.js"></script>
@@ -66,9 +67,13 @@
     <main id="dashboard-app" class="dashboard-grid hidden">
       <!-- COLUNA 1 -->
       <aside class="coluna">
-        <div class="logo-bloco" style="height: 80px">
+        <div class="logo-bloco" style="height: 60px; margin: 20px auto">
           <img src="./assets/logo.png" height="80px" alt="Logo" />
           <button id="btn-sair" class="btn-sair" type="button" title="Sair da conta">Sair</button>
+        </div>
+
+        <div class="widget" id="widget-relogio">
+          <div class="relogio-hora" id="relogio-hora">00:00:00</div>
         </div>
 
         <div class="widget" id="widget-calendario">
@@ -287,8 +292,9 @@
             <!-- O JavaScript vai injetar a lista aqui -->
           </ul>
         </div>
+
         <!-- Card Financeiro -->
-        <div class="widget financeiro">
+        <div class="widget" id="widget-financeiro">
           <div class="fin-header">
             <h3>💱 Finance Tracker</h3>
             <button

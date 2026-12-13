@@ -3,7 +3,7 @@
 ========================================= */
 .planejamento-semanal {
   grid-column: 1 / -1;
-  margin-top: 4px;
+  margin-top: 0;
   background: var(--bg-panel, rgba(30, 41, 59, 0.5));
   border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
   border-radius: 4px;
@@ -73,7 +73,7 @@
   border-radius: 4px;
   display: flex;
   flex-direction: column;
-  min-height: 220px;
+  min-height: 218px;
 }
 
 /* Destaque para o dia atual */
