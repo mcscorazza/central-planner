@@ -21,8 +21,10 @@ export async function carregarFinanceiro() {
   renderizarFinanceiro();
 }
 
-function formatarTextoVencimento(dataStr) {
-  if (!dataStr) return 'Sem data';
+// Converte "AAAA-MM-DD" (ou o legado "DD/MM/AAAA") em Date à meia-noite LOCAL.
+// Não usar new Date("AAAA-MM-DD"): ela interpreta como UTC, que no Brasil é 21h do dia anterior.
+function paraDataLocal(dataStr) {
+  if (!dataStr) return null;
 
   let ano, mes, dia;
   if (dataStr.includes('-')) {
@@ -30,13 +32,32 @@ function formatarTextoVencimento(dataStr) {
   } else if (dataStr.includes('/')) {
     [dia, mes, ano] = dataStr.split('/');
   } else {
-    return dataStr;
+    return null;
   }
 
-  const dataConta = new Date(ano, mes - 1, dia);
-  
+  const data = new Date(parseInt(ano, 10), parseInt(mes, 10) - 1, parseInt(dia, 10));
+  return isNaN(data.getTime()) ? null : data;
+}
+
+function inicioDeHoje() {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
+  return hoje;
+}
+
+// Vencida ou vencendo hoje (destaque em vermelho)
+function venceAteHoje(dataStr) {
+  const dataConta = paraDataLocal(dataStr);
+  return dataConta !== null && dataConta <= inicioDeHoje();
+}
+
+function formatarTextoVencimento(dataStr) {
+  if (!dataStr) return 'Sem data';
+
+  const dataConta = paraDataLocal(dataStr);
+  if (!dataConta) return dataStr;
+
+  const hoje = inicioDeHoje();
 
   const amanha = new Date(hoje);
   amanha.setDate(hoje.getDate() + 1);
@@ -50,7 +71,9 @@ function formatarTextoVencimento(dataStr) {
   if (tempoConta === amanha.getTime()) return 'Amanhã';
   if (tempoConta === ontem.getTime()) return 'Ontem';
 
-  return `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}/${ano}`;
+  const dia = String(dataConta.getDate()).padStart(2, '0');
+  const mes = String(dataConta.getMonth() + 1).padStart(2, '0');
+  return `${dia}/${mes}/${dataConta.getFullYear()}`;
 }
 
 function renderizarFinanceiro() {
@@ -63,19 +86,10 @@ function renderizarFinanceiro() {
       return a.pago - b.pago; 
     }
 
+    // Sem data (ou data inválida) vai para o fim da lista
     const converterParaData = (dataStr) => {
-      if (!dataStr) return 9999999999999;
-
-      if (dataStr.includes('-')) {
-        return new Date(dataStr).getTime();
-      }
-      
-      if (dataStr.includes('/')) {
-        const [dia, mes, ano] = dataStr.split('/');
-        return new Date(`${ano}-${mes}-${dia}`).getTime();
-      }
-      
-      return 9999999999999; 
+      const data = paraDataLocal(dataStr);
+      return data ? data.getTime() : 9999999999999;
     };
 
     const valorA = converterParaData(a.vencimento);
@@ -91,7 +105,7 @@ const li = document.createElement('li');
     const textoVencimento = formatarTextoVencimento(conta.vencimento);
     
     let estiloData = '';
-    if (!conta.pago && (textoVencimento === 'Hoje' || textoVencimento === 'Ontem' || new Date(conta.vencimento) < new Date())) {
+    if (!conta.pago && venceAteHoje(conta.vencimento)) {
        estiloData = 'color: var(--cor-falha); font-weight: bold;';
     }
 

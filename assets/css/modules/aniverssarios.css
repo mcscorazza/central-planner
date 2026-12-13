@@ -1,10 +1,14 @@
 .lista-aniversarios {
   list-style: none;
-  padding: 0;
+  padding: 0 6px 0 0;
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Ocupa o espaço do widget e rola quando há mais aniversariantes do que cabe */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .aniv-item {

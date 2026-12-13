@@ -48,6 +48,9 @@
 
 #lista-consultas {
   max-height: 220px;
+  /* Encolhe junto com o widget e rola, em vez de ser cortada */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 6px;
 }

@@ -13,10 +13,15 @@ const formTarefa = document.getElementById('form-tarefa');
 // =========================================================
 // FUNÇÃO UTILITÁRIA DE DATA (Subida para ficar global)
 // =========================================================
+// Data LOCAL no formato AAAA-MM-DD. Não usar toISOString(): ela converte para UTC
+// e, no Brasil (UTC−3), a partir das 21h já devolve o dia seguinte.
 function obterDataISO(diasDeDiferenca = 0) {
   const data = new Date();
   data.setDate(data.getDate() + diasDeDiferenca);
-  return data.toISOString().split('T')[0];
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
 }
 
 // =========================================================
