@@ -3,19 +3,19 @@
 // =======================================
 
 import { supabaseClient } from './supabase.js';
+import { escaparHtml, executar, executarLeitura, comBotaoOcupado } from './utils.js';
 
 let contas = [];
 
 export async function carregarFinanceiro() {
-  const { data, error } = await supabaseClient
-    .from('dash_financas')
-    .select('*')
-    .order('created_at', { ascending: true });
+  const { data, error } = await executarLeitura(
+    supabaseClient
+      .from('dash_financas')
+      .select('*')
+      .order('created_at', { ascending: true })
+  );
 
-  if (error) {
-    console.error('Erro ao carregar finanças:', error);
-    return;
-  }
+  if (error) return;
 
   contas = data;
   renderizarFinanceiro();
@@ -112,35 +112,46 @@ const li = document.createElement('li');
     li.innerHTML = `
       <div class="fin-status" title="Clique para alterar o status"></div>
       <div class="fin-detalhes">
-          <span class="fin-nome">${conta.nome}</span>
-          <span class="fin-vencimento" style="${estiloData}">Vence: ${textoVencimento}</span>
+          <span class="fin-nome">${escaparHtml(conta.nome)}</span>
+          <span class="fin-vencimento" style="${estiloData}">Vence: ${escaparHtml(textoVencimento)}</span>
       </div>
       <span class="fin-valor">R$ ${conta.valor.toFixed(2).replace('.', ',')}</span>
       <span class="fin-deletar" title="Excluir conta">✖</span>
     `;
 
-    // Evento: Marcar/Desmarcar como Pago (Update)
+    // Evento: Marcar/Desmarcar como Pago (otimista: reverte se o servidor recusar)
     li.querySelector('.fin-status').addEventListener('click', async () => {
-      conta.pago = !conta.pago; 
+      const novoPago = !conta.pago;
+      conta.pago = novoPago;
       renderizarFinanceiro(); // Atualiza a tela (e o total) instantaneamente
-      
-      await supabaseClient
-        .from('dash_financas')
-        .update({ pago: conta.pago })
-        .eq('id', conta.id);
+
+      const { error } = await executar(
+        supabaseClient.from('dash_financas').update({ pago: novoPago }).eq('id', conta.id),
+        'Não foi possível atualizar a conta.'
+      );
+
+      if (error) {
+        conta.pago = !novoPago;
+        renderizarFinanceiro();
+      }
     });
 
-    // Evento: Deletar Conta
+    // Evento: Deletar Conta (só some da tela depois que o servidor confirma)
     li.querySelector('.fin-deletar').addEventListener('click', async () => {
-      if (confirm(`Deseja remover a conta "${conta.nome}"?`)) {
-        contas = contas.filter(c => c.id !== conta.id);
-        renderizarFinanceiro(); 
-        
-        await supabaseClient
-          .from('dash_financas')
-          .delete()
-          .eq('id', conta.id);
+      if (!confirm(`Deseja remover a conta "${conta.nome}"?`)) return;
+
+      li.classList.add('salvando');
+      const { error } = await executar(
+        supabaseClient.from('dash_financas').delete().eq('id', conta.id),
+        `Não foi possível remover a conta "${conta.nome}".`
+      );
+
+      if (error) {
+        li.classList.remove('salvando');
+        return;
       }
+      contas = contas.filter(c => c.id !== conta.id);
+      renderizarFinanceiro();
     });
 
     lista.appendChild(li);
@@ -182,20 +193,27 @@ export function iniciarEventosFinanceiro() {
   formFin.addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const nome = document.getElementById('fin-input-nome').value;
+    const nome = document.getElementById('fin-input-nome').value.trim();
     const vencimento = document.getElementById('fin-input-vencimento').value;
     const valor = parseFloat(document.getElementById('fin-input-valor').value);
-    
-    modalFin.close();
+    if (!nome || Number.isNaN(valor)) return;
 
-    const { data, error } = await supabaseClient
-      .from('dash_financas')
-      .insert([{ nome, vencimento, valor, pago: false }])
-      .select();
+    await comBotaoOcupado(document.getElementById('btn-salvar-fin'), async () => {
+      const { data, error } = await executar(
+        supabaseClient
+          .from('dash_financas')
+          .insert([{ nome, vencimento, valor, pago: false }])
+          .select(),
+        'Não foi possível adicionar a conta.'
+      );
 
-    if (!error && data) {
-      contas.push(data[0]);
+      const nova = data?.[0];
+      // Falhou: o modal continua aberto com os dados digitados
+      if (error || !nova) return;
+
+      contas.push(nova);
       renderizarFinanceiro();
-    }
+      modalFin.close();
+    });
   });
 }

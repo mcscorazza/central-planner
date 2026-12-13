@@ -24,3 +24,9 @@
   --altura-bloco: 30px;
   --gap-bloco: 3px;
 }
+
+/* Item com uma gravação em andamento: esmaece e ignora cliques até o servidor responder */
+.salvando {
+  opacity: 0.5;
+  pointer-events: none;
+}

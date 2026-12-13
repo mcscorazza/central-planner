@@ -1,11 +1,14 @@
 import { supabaseClient } from './supabase.js';
+import { escaparHtml, executar, executarLeitura, comBotaoOcupado } from './utils.js';
 
 let todosAniversarios = [];
 
 export async function carregarAniversarios() {
-  const { data, error } = await supabaseClient
-    .from('dash_aniversarios')
-    .select('*');
+  const { data, error } = await executarLeitura(
+    supabaseClient
+      .from('dash_aniversarios')
+      .select('*')
+  );
 
   if (!error && data) {
     todosAniversarios = data;
@@ -51,21 +54,31 @@ function renderizarAniversarios() {
     const inicial = pessoa.nome.charAt(0).toUpperCase();
 
     li.innerHTML = `
-      <div class="aniv-avatar">${inicial}</div>
+      <div class="aniv-avatar">${escaparHtml(inicial)}</div>
       <div class="aniv-detalhes">
-        <span class="aniv-nome">${pessoa.nome}</span>
-        <span class="aniv-data">${dia}/${mes} • Faz ${idade} anos</span>
+        <span class="aniv-nome">${escaparHtml(pessoa.nome)}</span>
+        <span class="aniv-data">${escaparHtml(dia)}/${escaparHtml(mes)} • Faz ${idade} anos</span>
       </div>
       ${ehHoje ? '<span class="aniv-badge">Hoje! 🎉</span>' : ''}
       <span class="aniv-deletar" title="Remover">✖</span>
     `;
 
-    // Função de Excluir
+    // Função de Excluir (só some da tela depois que o servidor confirma)
     li.querySelector('.aniv-deletar').addEventListener('click', async () => {
-      if (confirm(`Remover ${pessoa.nome} da lista?`)) {
-        await supabaseClient.from('dash_aniversarios').delete().eq('id', pessoa.id);
-        carregarAniversarios(); // recarrega
+      if (!confirm(`Remover ${pessoa.nome} da lista?`)) return;
+
+      li.classList.add('salvando');
+      const { error } = await executar(
+        supabaseClient.from('dash_aniversarios').delete().eq('id', pessoa.id),
+        `Não foi possível remover ${pessoa.nome} da lista.`
+      );
+
+      if (error) {
+        li.classList.remove('salvando');
+        return;
       }
+      todosAniversarios = todosAniversarios.filter(p => p.id !== pessoa.id);
+      renderizarAniversarios();
     });
 
     container.appendChild(li);
@@ -100,14 +113,25 @@ export function iniciarEventosAniversarios() {
       e.preventDefault();
       const nome = document.getElementById('input-aniv-nome').value.trim();
       const dataNascimento = document.getElementById('input-aniv-data').value;
-      if (nome && dataNascimento) {
-        await supabaseClient
-          .from('dash_aniversarios')
-          .insert([{ nome: nome, data_nascimento: dataNascimento }]);
+      if (!nome || !dataNascimento) return;
 
-        carregarAniversarios();
+      await comBotaoOcupado(formAniv.querySelector('[type="submit"]'), async () => {
+        const { data, error } = await executar(
+          supabaseClient
+            .from('dash_aniversarios')
+            .insert([{ nome: nome, data_nascimento: dataNascimento }])
+            .select(),
+          `Não foi possível salvar o aniversário de ${nome}.`
+        );
+
+        const novo = data?.[0];
+        // Falhou: o modal continua aberto com os dados digitados
+        if (error || !novo) return;
+
+        todosAniversarios.push(novo);
+        renderizarAniversarios();
         modalAniv.close();
-      }
+      });
     });
   }
 }

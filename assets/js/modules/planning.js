@@ -3,6 +3,7 @@
 // =====================================
 
 import { supabaseClient } from './supabase.js';
+import { escaparHtml, executar, executarLeitura, comBotaoOcupado } from './utils.js';
 
 // =====================================
 // 1. FUNÇÃO PARA DESENHAR NA TELA
@@ -12,7 +13,7 @@ function desenharTarefaNaTela(listaContainer, id, texto, concluida) {
   novaLi.dataset.id = id;
   if (concluida) novaLi.classList.add('concluida');
   novaLi.innerHTML = `
-    <span class="foco-texto">${texto}</span>
+    <span class="foco-texto">${escaparHtml(texto)}</span>
     <button class="btn-deletar-foco" title="Remover foco">✖</button>
   `;
   listaContainer.appendChild(novaLi);
@@ -22,19 +23,19 @@ function desenharTarefaNaTela(listaContainer, id, texto, concluida) {
 // 2. CARREGAR OS DADOS DO BANCO
 // =====================================
 export async function carregarPlanejamento() {
-  const { data, error } = await supabaseClient
-    .from('dash_macro_semana')
-    .select('*')
-    .order('created_at', { ascending: true });
+  const { data, error } = await executarLeitura(
+    supabaseClient
+      .from('dash_macro_semana')
+      .select('*')
+      .order('created_at', { ascending: true })
+  );
 
-  if (error) {
-    console.error('Erro ao carregar planejamento:', error);
-    return;
-  }
+  if (error) return;
 
   document.querySelectorAll('.macro-tarefas').forEach(ul => ul.innerHTML = '');
   data.forEach(tarefa => {
-    const cardCorreto = document.querySelector(`.dia-card[data-dia="${tarefa.dia_semana}"]`);
+    // Comparação direta (não monta seletor CSS com valor vindo do banco)
+    const cardCorreto = [...document.querySelectorAll('.dia-card')].find(c => c.dataset.dia === tarefa.dia_semana);
     if (cardCorreto) {
       const listaTarefas = cardCorreto.querySelector('.macro-tarefas');
       desenharTarefaNaTela(listaTarefas, tarefa.id, tarefa.texto, tarefa.concluida);
@@ -81,26 +82,26 @@ export function iniciarEventosPlanejamento() {
       const dia = inputDiaOculto.value;
 
       if (texto) {
-        // Insere no banco de dados
-        const { data, error } = await supabaseClient
-          .from('dash_macro_semana')
-          .insert([{ dia_semana: dia, texto: texto, concluida: false }])
-          .select();
+        await comBotaoOcupado(formFoco.querySelector('[type="submit"]'), async () => {
+          // Insere no banco de dados
+          const { data, error } = await executar(
+            supabaseClient
+              .from('dash_macro_semana')
+              .insert([{ dia_semana: dia, texto: texto, concluida: false }])
+              .select(),
+            'Não foi possível salvar o foco.'
+          );
 
-        if (error) {
-          console.error('Erro ao salvar:', error);
-          return;
-        }
+          const tarefaSalva = data?.[0];
+          // Falhou: o modal continua aberto com o texto digitado
+          if (error || !tarefaSalva) return;
 
-        if (data && data.length > 0) {
-          const tarefaSalva = data[0];
           const cardCorreto = document.querySelector(`.dia-card[data-dia="${dia}"]`);
           const listaTarefas = cardCorreto.querySelector('.macro-tarefas');
-
           desenharTarefaNaTela(listaTarefas, tarefaSalva.id, tarefaSalva.texto, tarefaSalva.concluida);
-        }
 
-        modalFoco.close();
+          modalFoco.close();
+        });
       }
     });
   }
@@ -118,8 +119,17 @@ export function iniciarEventosPlanejamento() {
       // DELETAR
       if (e.target.classList.contains('btn-deletar-foco')) {
         if (confirm('Remover este foco?')) {
-          li.remove();
-          await supabaseClient.from('dash_macro_semana').delete().eq('id', idDaTarefa);
+          li.classList.add('salvando');
+          const { error } = await executar(
+            supabaseClient.from('dash_macro_semana').delete().eq('id', idDaTarefa),
+            'Não foi possível remover o foco.'
+          );
+
+          if (error) {
+            li.classList.remove('salvando');
+            return;
+          }
+          li.remove(); // só some da tela depois que o servidor confirma
         }
         return;
       }
@@ -129,8 +139,14 @@ export function iniciarEventosPlanejamento() {
       const clicouNaLinha = e.target.tagName === 'LI';
 
       if (clicouNoTexto || clicouNaLinha) {
+        // Otimista: reverte a marcação se o servidor recusar
         const estaConcluida = li.classList.toggle('concluida');
-        await supabaseClient.from('dash_macro_semana').update({ concluida: estaConcluida }).eq('id', idDaTarefa);
+        const { error } = await executar(
+          supabaseClient.from('dash_macro_semana').update({ concluida: estaConcluida }).eq('id', idDaTarefa),
+          'Não foi possível atualizar o foco.'
+        );
+
+        if (error) li.classList.toggle('concluida', !estaConcluida);
       }
     });
   }

@@ -3,6 +3,7 @@
 // =====================================
 
 import { supabaseClient } from './supabase.js';
+import { executar, executarLeitura } from './utils.js';
 
 let timeboxState = {};
 
@@ -33,15 +34,14 @@ export async function carregarTimebox() {
   timeboxState = {};
   inicializarGrade();
   const diasVisiveis = [obterDataISO(-1), obterDataISO(0), obterDataISO(1)];
-  const { data, error } = await supabaseClient
-    .from('dash_timebox')
-    .select('*')
-    .in('data_referencia', diasVisiveis);
+  const { data, error } = await executarLeitura(
+    supabaseClient
+      .from('dash_timebox')
+      .select('*')
+      .in('data_referencia', diasVisiveis)
+  );
 
-  if (error) {
-    console.error('Erro ao carregar Timebox:', error);
-    return;
-  }
+  if (error) return;
 
   data.forEach(bloco => {
     timeboxState[bloco.hora_id] = {
@@ -173,6 +173,19 @@ function limparBlocoLogico(idUnicoDOM) {
   }
 }
 
+// Desfaz uma alteração que o servidor recusou: apaga o que foi desenhado e volta ao
+// bloco anterior (ou a um horário livre, se não havia nenhum).
+function restaurarBloco(idUnicoDOM, anterior) {
+  limparBlocoLogico(idUnicoDOM);
+
+  if (anterior) {
+    aplicarBlocoVisual(idUnicoDOM, anterior.titulo, anterior.corSelecionada, anterior.duracao);
+    timeboxState[idUnicoDOM] = anterior;
+  } else {
+    delete timeboxState[idUnicoDOM];
+  }
+}
+
 // =========================================================
 // EVENTOS (SALVAR E LIMPAR)
 // =========================================================
@@ -191,22 +204,30 @@ export function iniciarEventosTimebox() {
     const horaStr = horaDec.toString().replace('.', '_');
     const idUnicoDOM = `${dataReferencia}_${horaStr}`;
 
+    // Guarda o bloco anterior para poder restaurá-lo se o servidor recusar a gravação
+    const anterior = timeboxState[idUnicoDOM];
+
     limparBlocoLogico(idUnicoDOM);
     aplicarBlocoVisual(idUnicoDOM, titulo, corSelecionada, duracao);
 
     timeboxState[idUnicoDOM] = { titulo, corSelecionada, duracao };
     modal.close();
 
-    await supabaseClient.from('dash_timebox').upsert(
-      {
-        data_referencia: dataReferencia,
-        hora_id: idUnicoDOM,
-        titulo: titulo,
-        cor: corSelecionada,
-        duracao: duracao
-      },
-      { onConflict: 'user_id, data_referencia, hora_id' }
+    const { error } = await executar(
+      supabaseClient.from('dash_timebox').upsert(
+        {
+          data_referencia: dataReferencia,
+          hora_id: idUnicoDOM,
+          titulo: titulo,
+          cor: corSelecionada,
+          duracao: duracao
+        },
+        { onConflict: 'user_id, data_referencia, hora_id' }
+      ),
+      'Não foi possível salvar o bloco do timebox.'
     );
+
+    if (error) restaurarBloco(idUnicoDOM, anterior);
   });
 
   // CORREÇÃO 3: ADICIONADO BOTÃO DE LIMPAR (DELETAR DO BANCO)
@@ -220,14 +241,21 @@ export function iniciarEventosTimebox() {
       const horaStr = horaDec.toString().replace('.', '_');
       const idUnicoDOM = `${dataReferencia}_${horaStr}`;
 
+      const anterior = timeboxState[idUnicoDOM];
+
       limparBlocoLogico(idUnicoDOM);
       delete timeboxState[idUnicoDOM];
       modal.close();
 
-      await supabaseClient
-        .from('dash_timebox')
-        .delete()
-        .match({ data_referencia: dataReferencia, hora_id: idUnicoDOM });
+      const { error } = await executar(
+        supabaseClient
+          .from('dash_timebox')
+          .delete()
+          .match({ data_referencia: dataReferencia, hora_id: idUnicoDOM }),
+        'Não foi possível limpar o bloco do timebox.'
+      );
+
+      if (error) restaurarBloco(idUnicoDOM, anterior);
     });
   }
 }

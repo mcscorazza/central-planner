@@ -3,73 +3,92 @@
 // =======================================
 
 import { supabaseClient } from './supabase.js';
+import { escaparHtml, executar, executarLeitura, notificar } from './utils.js';
 
 const bujoList = document.getElementById('bujo-list');
 
-export async function carregarBuJo() {
-    const { data, error } = await supabaseClient
-        .from('bujo_items')
-        .select('*')
-        .order('estado', { ascending: false });
+const CARACTERES = { pendente: '•', concluido: '✓', migrado: '>', nota: '-' };
+const PROXIMO_ESTADO = { pendente: 'concluido', concluido: 'migrado', migrado: 'nota', nota: 'pendente' };
 
-    if (error) return console.error(error);
+export async function carregarBuJo() {
+    const { data, error } = await executarLeitura(
+        supabaseClient
+            .from('bujo_items')
+            .select('*')
+            .order('estado', { ascending: false })
+    );
+
+    if (error) return;
     bujoList.innerHTML = '';
     data.forEach(item => renderizarItemBuJo(item.id, item.texto, item.estado));
 }
 
+// Retorna true se salvou. Em caso de falha o aviso já foi mostrado por executar().
 async function adicionarItemBuJo(texto) {
-    const { data, error } = await supabaseClient
-        .from('bujo_items')
-        .insert([{ texto, estado: 'pendente' }])
-        .select();
-    if (error) return console.error(error);
-    renderizarItemBuJo(data[0].id, data[0].texto, data[0].estado, true);
+    const { data, error } = await executar(
+        supabaseClient
+            .from('bujo_items')
+            .insert([{ texto, estado: 'pendente' }])
+            .select(),
+        'Não foi possível salvar a anotação.'
+    );
+
+    const item = data?.[0];
+    if (error || !item) return false;
+
+    renderizarItemBuJo(item.id, item.texto, item.estado, true);
+    return true;
 }
 
 function renderizarItemBuJo(id, texto, estado, noTopo = false) {
     const li = document.createElement('li');
     li.className = `bujo-item ${estado}`;
 
-    let char = '•';
-    if (estado === 'concluido') char = '✓';
-    if (estado === 'migrado') char = '>';
-    if (estado === 'nota') char = '-';
-
     li.innerHTML = `
-    <span class="bujo-bullet" data-estado="${estado}">${char}</span>
-    <span class="bujo-texto">${texto}</span>
+    <span class="bujo-bullet" data-estado="${escaparHtml(estado)}">${CARACTERES[estado] ?? '•'}</span>
+    <span class="bujo-texto">${escaparHtml(texto)}</span>
     <span class="bujo-deletar" title="Excluir tarefa">✖</span>
   `;
 
-    // --- Evento: Mudar Estado (Update) ---
+    // --- Evento: Mudar Estado (Update otimista: reverte se o servidor recusar) ---
     const bullet = li.querySelector('.bujo-bullet');
-    bullet.addEventListener('click', async () => {
-        const estadoAtual = bullet.dataset.estado;
-        let novoEstado = 'pendente';
-        let novoChar = '•';
-
-        if (estadoAtual === 'pendente') { novoEstado = 'concluido'; novoChar = '✓'; }
-        else if (estadoAtual === 'concluido') { novoEstado = 'migrado'; novoChar = '>'; }
-        else if (estadoAtual === 'migrado') { novoEstado = 'nota'; novoChar = '-'; }
-
+    const aplicarEstado = (novoEstado) => {
         bullet.dataset.estado = novoEstado;
-        bullet.innerText = novoChar;
+        bullet.innerText = CARACTERES[novoEstado] ?? '•';
         li.className = `bujo-item ${novoEstado}`;
+    };
 
-        await supabaseClient
-            .from('bujo_items')
-            .update({ estado: novoEstado })
-            .eq('id', id);
+    bullet.addEventListener('click', async () => {
+        const estadoAnterior = bullet.dataset.estado;
+        const novoEstado = PROXIMO_ESTADO[estadoAnterior] ?? 'pendente';
+
+        aplicarEstado(novoEstado);
+        li.classList.add('salvando');
+
+        const { error } = await executar(
+            supabaseClient.from('bujo_items').update({ estado: novoEstado }).eq('id', id),
+            'Não foi possível atualizar a anotação.'
+        );
+
+        li.classList.remove('salvando');
+        if (error) aplicarEstado(estadoAnterior);
     });
 
-    // --- Evento: Deletar (Delete) ---
+    // --- Evento: Deletar (espera o servidor antes de remover da tela) ---
     const btnDeletar = li.querySelector('.bujo-deletar');
     btnDeletar.addEventListener('click', async () => {
+        li.classList.add('salvando');
+
+        const { error } = await executar(
+            supabaseClient.from('bujo_items').delete().eq('id', id),
+            'Não foi possível excluir a anotação.'
+        );
+
+        if (error) {
+            li.classList.remove('salvando');
+            return;
+        }
         li.remove();
-        await supabaseClient
-            .from('bujo_items')
-            .delete()
-            .eq('id', id);
     });
 
     if (noTopo) {
@@ -97,7 +116,7 @@ export function iniciarEventosBuJo() {
     document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
-            spotlight.showModal();
+            if (!spotlight.open) spotlight.showModal();
             spotlightInput.focus(); // Foca no campo de texto automaticamente
         }
     });
@@ -116,13 +135,25 @@ export function iniciarEventosBuJo() {
     });
 
     // 3. Adicionar a tarefa ao pressionar Enter (Ajustado para Celular)
-    spotlightInput.addEventListener('keyup', (e) => {
+    spotlightInput.addEventListener('keyup', async (e) => {
         if ((e.key === 'Enter' || e.keyCode === 13) && spotlightInput.value.trim() !== '') {
+            const texto = spotlightInput.value.trim();
 
-            adicionarItemBuJo(spotlightInput.value.trim());
             spotlightInput.value = '';
             spotlight.close();
             spotlightInput.blur();
+
+            const salvou = await adicionarItemBuJo(texto);
+            if (salvou) return;
+
+            // Falhou: devolve o texto para a caixa, para a captura rápida não se perder
+            if (spotlightInput.value === '') {
+                spotlightInput.value = texto;
+                if (!spotlight.open) spotlight.showModal();
+                spotlightInput.focus();
+            } else {
+                notificar(`Anotação não salva: "${texto}"`);
+            }
         }
     });
 }
