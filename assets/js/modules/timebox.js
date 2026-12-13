@@ -28,6 +28,9 @@ function obterDataISO(diasDeDiferenca = 0) {
 // CARREGAR DADOS DO SUPABASE
 // =========================================================
 export async function carregarTimebox() {
+  // O modal lê timeboxState: sem limpar, um bloco apagado em outro aparelho (ou antes
+  // de um logout/login) reapareceria com título, cor e duração antigos.
+  timeboxState = {};
   inicializarGrade();
   const diasVisiveis = [obterDataISO(-1), obterDataISO(0), obterDataISO(1)];
   const { data, error } = await supabaseClient
@@ -102,8 +105,13 @@ function abrirModal(idHora, horaFormatada, dataIso, idUnico) {
   document.getElementById('input-data-id').value = dataIso;
   document.getElementById('modal-hora-display').innerText = `${horaFormatada} (${dataIso.split('-').reverse().join('/')})`;
 
-  const textoAtual = document.getElementById(`texto-${idUnico}`).innerText;
-  document.getElementById('input-titulo').value = (textoAtual !== 'Livre') ? textoAtual : '';
+  // timeboxState usa a mesma chave (idUnico) do carregamento e do salvamento.
+  // Bloco existente: mostra os valores reais dele. Horário livre: volta ao padrão,
+  // em vez de herdar a categoria/duração da última vez que o modal foi aberto.
+  const bloco = timeboxState[idUnico];
+  document.getElementById('input-titulo').value = bloco ? bloco.titulo : '';
+  document.getElementById('select-cor').value = bloco ? bloco.corSelecionada : 'cor-projeto';
+  document.getElementById('select-duracao').value = bloco ? String(bloco.duracao) : '1';
 
   modal.showModal();
 }

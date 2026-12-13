@@ -46,14 +46,50 @@ function mostrarLogin() {
   telaLogin.classList.remove('hidden');
 }
 
+const campoSenha = document.getElementById('login-senha');
+const msgErroLogin = document.getElementById('login-erro');
+const btnEntrar = document.getElementById('btn-entrar');
+
+function traduzirErroLogin(error) {
+  if (/invalid login credentials/i.test(error.message)) return 'E-mail ou senha incorretos.';
+  if (/email not confirmed/i.test(error.message)) return 'E-mail ainda não confirmado.';
+  if (/failed to fetch|network/i.test(error.message)) return 'Sem conexão. Verifique sua internet.';
+  return error.message || 'Não foi possível entrar. Tente novamente.';
+}
+
 formLogin.addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = document.getElementById('login-email').value;
-  const password = document.getElementById('login-senha').value;
+  const password = campoSenha.value;
 
-  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  msgErroLogin.textContent = '';
+  btnEntrar.disabled = true;
+  btnEntrar.textContent = 'Entrando…';
 
-  if (!error) mostrarDashboard();
+  try {
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      msgErroLogin.textContent = traduzirErroLogin(error);
+      campoSenha.select();
+      return;
+    }
+
+    campoSenha.value = '';
+    mostrarDashboard();
+  } catch (err) {
+    msgErroLogin.textContent = traduzirErroLogin(err);
+  } finally {
+    btnEntrar.disabled = false;
+    btnEntrar.textContent = 'Entrar';
+  }
+});
+
+document.getElementById('btn-sair').addEventListener('click', async () => {
+  await supabaseClient.auth.signOut();
+  formLogin.reset();
+  msgErroLogin.textContent = '';
+  mostrarLogin();
 });
 
 iniciarEventosBuJo();

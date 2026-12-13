@@ -5,6 +5,9 @@
 import { supabaseClient } from './supabase.js';
 
 let cursos = [];
+// Ids dos cursos expandidos. renderizarCursos() recria todos os <details> a cada
+// alteração, então o estado aberto/fechado precisa viver fora do DOM.
+const cursosAbertos = new Set();
 
 export async function carregarCursos() {
   const { data, error } = await supabaseClient
@@ -28,6 +31,11 @@ function renderizarCursos() {
     // Usamos <details> nativo do HTML para o Acordeon
     const details = document.createElement('details');
     details.className = 'curso-item';
+    details.open = cursosAbertos.has(curso.id);
+    details.addEventListener('toggle', () => {
+      if (details.open) cursosAbertos.add(curso.id);
+      else cursosAbertos.delete(curso.id);
+    });
 
     const estacoesTotal = curso.estacoes.length;
     const estacoesConcluidas = curso.estacoes.filter(e => e.concluida).length;
@@ -48,6 +56,7 @@ function renderizarCursos() {
       e.preventDefault();
       if (confirm(`Remover o roadmap "${curso.titulo}" inteiro?`)) {
         const idDoCurso = curso.id;
+        cursosAbertos.delete(idDoCurso);
         cursos.splice(indexCurso, 1);
         renderizarCursos();
 
@@ -88,7 +97,7 @@ function renderizarCursos() {
       const nomeEstacao = prompt(`Nome da nova estação/tópico para o roadmap "${curso.titulo}":`);
       if (nomeEstacao && nomeEstacao.trim() !== '') {
         curso.estacoes.push({ nome: nomeEstacao.trim(), concluida: false });
-        details.open = true;
+        cursosAbertos.add(curso.id); // mantém aberto após o redesenho
         renderizarCursos();
         await supabaseClient
           .from('dash_cursos')

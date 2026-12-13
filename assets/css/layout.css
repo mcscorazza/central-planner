@@ -198,6 +198,29 @@ body {
   cursor: not-allowed;
 }
 
+/* Logo + botão de sair na mesma linha de 80px (não adiciona altura à coluna) */
+.logo-bloco {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.btn-sair {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.btn-sair:hover {
+  color: var(--cor-falha);
+  border-color: var(--cor-falha);
+}
+
 .fab-mobile {
   display: none;
 }
