@@ -11,7 +11,7 @@ import { carregarConsultas, iniciarEventosConsultas } from './modules/apointment
 import { carregarCursos, iniciarEventosCursos } from './modules/courses.js';
 import { carregarAniversarios, iniciarEventosAniversarios } from './modules/aniversaries.js';
 import { renderizarCalendario } from './modules/calendar.js';
-import { carregarPlanejamento, iniciarEventosPlanejamento, destacarDiaAtual } from './modules/planning.js';
+import { carregarPlanejamento, iniciarEventosPlanejamento, iniciarRecolhimentoSemana, destacarDiaAtual } from './modules/planning.js';
 
 const telaLogin = document.getElementById('tela-login');
 const dashboardApp = document.getElementById('dashboard-app');
@@ -102,6 +102,7 @@ iniciarAcordeonsWidgets();
 iniciarEventosCursos();
 iniciarEventosAniversarios();
 iniciarEventosPlanejamento();
+iniciarRecolhimentoSemana();
 destacarDiaAtual();
 
 

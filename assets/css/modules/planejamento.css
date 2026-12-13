@@ -10,6 +10,57 @@
   padding: 8px;
 }
 
+/* Cabeçalho clicável que recolhe/expande a semana */
+.semana-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 8px 0;
+  padding: 2px 4px 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed var(--border-color);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.semana-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-title);
+  transition: color 0.2s;
+}
+
+.semana-header:hover h3,
+.semana-header:focus-visible h3 {
+  color: #fff;
+}
+
+.semana-chevron {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  transition: transform 0.3s ease;
+}
+
+.planejamento-semanal.collapsed .semana-chevron {
+  transform: rotate(-90deg);
+}
+
+/* Recolhido: só o cabeçalho; a altura liberada vai para as colunas acima */
+.planejamento-semanal.collapsed .semana-header {
+  margin-bottom: 0;
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.planejamento-semanal.collapsed .semana-grid {
+  display: none;
+}
+
 .semana-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);

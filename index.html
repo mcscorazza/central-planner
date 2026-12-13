@@ -311,8 +311,19 @@
       </aside>
 
       <!--  WIDGET: PLANEJAMENTO SEMANAL MACRO -->
-      <section class="planejamento-semanal">
-        <div class="semana-grid">
+      <section class="planejamento-semanal collapsed" id="planejamento-semanal">
+        <button
+          type="button"
+          class="semana-header"
+          id="btn-toggle-semana"
+          aria-expanded="false"
+          aria-controls="semana-conteudo"
+          title="Expandir / recolher"
+        >
+          <h3>🗺️ Visão Macro da Semana</h3>
+          <span class="semana-chevron" aria-hidden="true">▼</span>
+        </button>
+        <div class="semana-grid" id="semana-conteudo">
           <!-- CARD: SEGUNDA -->
           <div class="dia-card" data-dia="segunda">
             <div class="dia-header">

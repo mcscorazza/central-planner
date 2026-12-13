@@ -137,6 +137,31 @@ export function iniciarEventosPlanejamento() {
 }
 
 // =====================================
+// RECOLHER / EXPANDIR A SEMANA
+// =====================================
+const CHAVE_SEMANA_ABERTA = 'planejamentoSemanalAberto';
+
+export function iniciarRecolhimentoSemana() {
+  const secao = document.getElementById('planejamento-semanal');
+  const botao = document.getElementById('btn-toggle-semana');
+  if (!secao || !botao) return;
+
+  const aplicar = (aberto) => {
+    secao.classList.toggle('collapsed', !aberto);
+    botao.setAttribute('aria-expanded', String(aberto));
+  };
+
+  // Padrão: recolhido. Só abre se o usuário deixou aberto da última vez.
+  aplicar(localStorage.getItem(CHAVE_SEMANA_ABERTA) === 'true');
+
+  botao.addEventListener('click', () => {
+    const abrir = secao.classList.contains('collapsed');
+    aplicar(abrir);
+    localStorage.setItem(CHAVE_SEMANA_ABERTA, String(abrir));
+  });
+}
+
+// =====================================
 // 4. DESTACAR O DIA DE HOJE
 // =====================================
 export function destacarDiaAtual() {
