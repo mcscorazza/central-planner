@@ -108,6 +108,23 @@
   color: var(--cor-falha);
 }
 
+.fin-editar {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 1rem;
+  padding: 4px 0 4px 8px;
+  opacity: 0;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.fin-item:hover .fin-editar {
+  opacity: 1;
+}
+
+.fin-editar:hover {
+  color: var(--text-main);
+}
+
 .fin-item.pago {
   opacity: 0.5;
   border-style: dashed;

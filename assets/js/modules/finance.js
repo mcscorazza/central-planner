@@ -3,9 +3,10 @@
 // =======================================
 
 import { supabaseClient } from './supabase.js';
-import { escaparHtml, executar, executarLeitura, comBotaoOcupado } from './utils.js';
+import { escaparHtml, notificar, executar, executarLeitura, comBotaoOcupado } from './utils.js';
 
 let contas = [];
+let idEmEdicao = null; // null = o modal está criando uma conta nova
 
 export async function carregarFinanceiro() {
   const { data, error } = await executarLeitura(
@@ -76,6 +77,26 @@ function formatarTextoVencimento(dataStr) {
   return `${dia}/${mes}/${dataConta.getFullYear()}`;
 }
 
+// <input type="date"> só aceita AAAA-MM-DD (registros antigos podem estar em DD/MM/AAAA)
+function paraValorDeInput(dataStr) {
+  const data = paraDataLocal(dataStr);
+  if (!data) return '';
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${data.getFullYear()}-${mes}-${dia}`;
+}
+
+// Sem argumento abre em branco (nova conta); com uma conta, abre preenchido para edição
+function abrirModalConta(conta = null) {
+  idEmEdicao = conta ? conta.id : null;
+  document.getElementById('fin-modal-titulo').textContent = conta ? 'Editar Conta' : 'Adicionar Conta';
+  document.getElementById('btn-salvar-fin').textContent = conta ? 'Salvar' : 'Adicionar';
+  document.getElementById('fin-input-nome').value = conta ? conta.nome : '';
+  document.getElementById('fin-input-vencimento').value = conta ? paraValorDeInput(conta.vencimento) : '';
+  document.getElementById('fin-input-valor').value = conta ? conta.valor : '';
+  document.getElementById('modal-financeiro').showModal();
+}
+
 export function renderizarFinanceiro() {
   const lista = document.getElementById('lista-financeira');
   lista.innerHTML = '';
@@ -116,6 +137,7 @@ const li = document.createElement('li');
           <span class="fin-vencimento" style="${estiloData}">Vence: ${escaparHtml(textoVencimento)}</span>
       </div>
       <span class="fin-valor">R$ ${conta.valor.toFixed(2).replace('.', ',')}</span>
+      <span class="fin-editar" title="Editar conta">✎</span>
       <span class="fin-deletar" title="Excluir conta">✖</span>
     `;
 
@@ -135,6 +157,8 @@ const li = document.createElement('li');
         renderizarFinanceiro();
       }
     });
+
+    li.querySelector('.fin-editar').addEventListener('click', () => abrirModalConta(conta));
 
     // Evento: Deletar Conta (só some da tela depois que o servidor confirma)
     li.querySelector('.fin-deletar').addEventListener('click', async () => {
@@ -179,17 +203,12 @@ export function iniciarEventosFinanceiro() {
   const btnCancelarFin = document.getElementById('btn-cancelar-fin');
 
   // Abre Modal
-  btnNovaConta.addEventListener('click', () => {
-    document.getElementById('fin-input-nome').value = '';
-    document.getElementById('fin-input-vencimento').value = '';
-    document.getElementById('fin-input-valor').value = '';
-    modalFin.showModal();
-  });
+  btnNovaConta.addEventListener('click', () => abrirModalConta());
 
   // Cancela Modal
   btnCancelarFin.addEventListener('click', () => modalFin.close());
 
-  // Salvar Nova Conta (Insert)
+  // Salvar (conta nova ou edição)
   formFin.addEventListener('submit', async (e) => {
     e.preventDefault();
     
@@ -198,20 +217,32 @@ export function iniciarEventosFinanceiro() {
     const valor = parseFloat(document.getElementById('fin-input-valor').value);
     if (!nome || Number.isNaN(valor)) return;
 
+    const editando = idEmEdicao;
+    const mensagemErro = editando === null
+      ? 'Não foi possível adicionar a conta.'
+      : 'Não foi possível salvar as alterações da conta.';
+
     await comBotaoOcupado(document.getElementById('btn-salvar-fin'), async () => {
+      const tabela = supabaseClient.from('dash_financas');
       const { data, error } = await executar(
-        supabaseClient
-          .from('dash_financas')
-          .insert([{ nome, vencimento, valor, pago: false }])
-          .select(),
-        'Não foi possível adicionar a conta.'
+        editando === null
+          ? tabela.insert([{ nome, vencimento, valor, pago: false }]).select()
+          : tabela.update({ nome, vencimento, valor }).eq('id', editando).select(),
+        mensagemErro
       );
 
-      const nova = data?.[0];
       // Falhou: o modal continua aberto com os dados digitados
-      if (error || !nova) return;
+      if (error) return;
 
-      contas.push(nova);
+      // Sem erro e sem linha: o banco recusou em silêncio (RLS) ou a conta não existe mais
+      const salva = data?.[0];
+      if (!salva) {
+        notificar(mensagemErro);
+        return;
+      }
+
+      if (editando === null) contas.push(salva);
+      else Object.assign(contas.find(c => c.id === editando) ?? {}, salva);
       renderizarFinanceiro();
       modalFin.close();
     });
