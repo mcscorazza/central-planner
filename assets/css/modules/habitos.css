@@ -82,3 +82,21 @@
 .habito-deletar:hover {
   color: var(--cor-falha);
 }
+
+.btn-limpar-dia {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  border-radius: 6px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.btn-limpar-dia:hover {
+  color: var(--cor-falha);
+  border-color: var(--cor-falha);
+}
