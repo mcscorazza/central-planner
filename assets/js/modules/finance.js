@@ -76,7 +76,7 @@ function formatarTextoVencimento(dataStr) {
   return `${dia}/${mes}/${dataConta.getFullYear()}`;
 }
 
-function renderizarFinanceiro() {
+export function renderizarFinanceiro() {
   const lista = document.getElementById('lista-financeira');
   lista.innerHTML = '';
   let totalPendente = 0;

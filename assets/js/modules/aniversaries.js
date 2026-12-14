@@ -16,7 +16,7 @@ export async function carregarAniversarios() {
   }
 }
 
-function renderizarAniversarios() {
+export function renderizarAniversarios() {
   const container = document.getElementById('lista-aniversarios');
   if (!container) return;
   container.innerHTML = '';

@@ -5,11 +5,11 @@ import { supabaseClient } from './modules/supabase.js';
 import { carregarBuJo, iniciarEventosBuJo } from './modules/bujo.js';
 import { carregarProjetos, iniciarEventosProjetos } from './modules/projects.js';
 import { carregarTimebox, iniciarEventosTimebox } from './modules/timebox.js';
-import { carregarFinanceiro, iniciarEventosFinanceiro } from './modules/finance.js';
+import { carregarFinanceiro, iniciarEventosFinanceiro, renderizarFinanceiro } from './modules/finance.js';
 import { carregarHabitos, iniciarEventosHabitos } from './modules/habits.js';
 import { carregarConsultas, iniciarEventosConsultas } from './modules/apointments.js';
 import { carregarCursos, iniciarEventosCursos } from './modules/courses.js';
-import { carregarAniversarios, iniciarEventosAniversarios } from './modules/aniversaries.js';
+import { carregarAniversarios, iniciarEventosAniversarios, renderizarAniversarios } from './modules/aniversaries.js';
 import { renderizarCalendario } from './modules/calendar.js';
 import { carregarPlanejamento, iniciarEventosPlanejamento, iniciarRecolhimentoSemana, destacarDiaAtual } from './modules/planning.js';
 import { iniciarRelogio } from './modules/relogio.js';
@@ -40,12 +40,48 @@ function mostrarDashboard() {
   carregarAniversarios();
   carregarPlanejamento();
   renderizarCalendario();
+  // Logar de novo depois da meia-noite (Sair → Entrar) também precisa atualizar o dia destacado
+  destacarDiaAtual();
+  diaRenderizado = new Date().toDateString();
 }
 
 function mostrarLogin() {
   dashboardApp.classList.add('hidden');
   telaLogin.classList.remove('hidden');
 }
+
+// ==================================
+// VIRADA DO DIA
+// O painel fica aberto por horas (ou dias) numa tela. Tudo que depende de "hoje" é desenhado uma
+// vez; sem isto, depois da meia-noite calendário, D-1/Hoje/D+1, destaque da semana, aniversários
+// e "Vence: Hoje" continuariam no dia anterior.
+// ==================================
+let diaRenderizado = new Date().toDateString();
+
+function verificarViradaDoDia() {
+  // Deslogado: o login redesenha tudo ao entrar
+  if (dashboardApp.classList.contains('hidden')) return;
+  // Não reconstrói a grade do timebox sob um modal aberto; o próximo ciclo tenta de novo
+  if (document.querySelector('dialog[open]')) return;
+
+  const hoje = new Date().toDateString();
+  if (hoje === diaRenderizado) return;
+  diaRenderizado = hoje;
+
+  renderizarCalendario();      // também troca o mês/ano no título
+  destacarDiaAtual();
+  renderizarFinanceiro();      // "Hoje/Ontem/Amanhã" e o vermelho de vencidas (usa os dados já carregados)
+  renderizarAniversarios();    // inclusive a troca de mês (usa os dados já carregados)
+  carregarTimebox();           // únicas consultas ao servidor: os 3 dias visíveis mudaram
+}
+
+// Comparar a data a cada minuto é mais robusto que agendar um setTimeout até a meia-noite
+// (timers derivam e se perdem quando o computador suspende). Ao voltar o foco, confere na hora.
+setInterval(verificarViradaDoDia, 60_000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') verificarViradaDoDia();
+});
+window.addEventListener('focus', verificarViradaDoDia);
 
 const campoSenha = document.getElementById('login-senha');
 const msgErroLogin = document.getElementById('login-erro');
