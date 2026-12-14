@@ -52,6 +52,7 @@
 }
 
 #btn-cancelar,
+#btn-cancelar-cons,
 #btn-cancelar-fin {
   background-color: #33333388;
   color: var(--text-muted);

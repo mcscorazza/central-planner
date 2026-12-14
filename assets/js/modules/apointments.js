@@ -21,20 +21,65 @@ export async function carregarConsultas() {
   }
 }
 
+// Novas consultas são gravadas como "AAAA-MM-DDTHH:MM". As antigas são texto livre ("12/08 às 14:00").
+const FORMATO_ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+const FORMATO_ANTIGO = /^\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?:\D{0,5}?(\d{1,2})\s*[:h]\s*(\d{2})?)?/i;
+
+// Data local, ou null se o dia/mês não existir
+function montarData(ano, mes, dia, hora = 0, minuto = 0) {
+  const data = new Date(ano, mes - 1, dia, hora, minuto);
+  return data.getMonth() === mes - 1 && data.getDate() === dia ? data : null;
+}
+
+function dataDaConsulta({ data_marcada, created_at }) {
+  const texto = String(data_marcada ?? '');
+
+  const iso = texto.match(FORMATO_ISO);
+  if (iso) return montarData(...iso.slice(1).map(Number));
+
+  const antigo = texto.match(FORMATO_ANTIGO);
+  if (!antigo) return null;
+  const [dia, mes, ano, hora, minuto] = antigo.slice(1).map(v => Number(v ?? 0));
+  if (antigo[3]) return montarData(ano < 100 ? 2000 + ano : ano, mes, dia, hora, minuto);
+
+  // Sem ano: consulta é marcada para depois do cadastro (com 30 dias de folga para registro atrasado)
+  const cadastro = new Date(created_at ?? Date.now());
+  const limite = cadastro.getTime() - 30 * 24 * 60 * 60 * 1000;
+  const noAno = montarData(cadastro.getFullYear(), mes, dia, hora, minuto);
+  return noAno && noAno.getTime() >= limite ? noAno : montarData(cadastro.getFullYear() + 1, mes, dia, hora, minuto);
+}
+
+// Texto exibido: formata as novas; as antigas aparecem como foram digitadas
+function textoDaData(consulta) {
+  if (!FORMATO_ISO.test(consulta.data_marcada)) return consulta.data_marcada;
+  const data = dataDaConsulta(consulta);
+  if (!data) return consulta.data_marcada;
+
+  const dois = (n) => String(n).padStart(2, '0');
+  const ano = data.getFullYear() === new Date().getFullYear() ? '' : `/${data.getFullYear()}`;
+  return `${dois(data.getDate())}/${dois(data.getMonth() + 1)}${ano} às ${dois(data.getHours())}:${dois(data.getMinutes())}`;
+}
+
+// Mais próxima primeiro; texto que não é data vai para o fim, na ordem de cadastro
+function ordenarPorData(lista) {
+  const quando = (c) => dataDaConsulta(c)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return [...lista].sort((a, b) => quando(a) - quando(b));
+}
+
 function renderizarConsultas() {
   const lista = document.getElementById('lista-consultas');
   if (!lista) return;
 
   lista.innerHTML = '';
 
-  consultas.forEach((consulta) => {
+  ordenarPorData(consultas).forEach((consulta) => {
     const li = document.createElement('li');
     li.className = 'consulta-item';
 
-    // data_marcada é texto livre digitado pelo usuário: sempre escapar
+    // data_marcada pode ser texto livre antigo: sempre escapar
     li.innerHTML = `
       <div class="consulta-info">
-        <span class="consulta-data">${escaparHtml(consulta.data_marcada)}</span>
+        <span class="consulta-data">${escaparHtml(textoDaData(consulta))}</span>
         <span class="consulta-desc">${escaparHtml(consulta.titulo)}</span>
       </div>
       <span class="consulta-deletar" title="Cancelar Agendamento">✖</span>
