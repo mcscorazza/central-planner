@@ -20,7 +20,15 @@ export async function carregarBuJo() {
 
     if (error) return;
     bujoList.innerHTML = '';
-    data.forEach(item => renderizarItemBuJo(item.id, item.texto, item.estado));
+    [...data].sort(compararItens).forEach(item => renderizarItemBuJo(item.id, item.texto, item.estado));
+}
+
+// Mantém os grupos por estado (mesma ordem da consulta) e, dentro deles, os mais recentes no topo,
+// que é onde um item novo aparece. Sem desempate o banco devolve os empates em ordem variável.
+function compararItens(a, b) {
+    return String(b.estado).localeCompare(String(a.estado))
+        || (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
+        || String(b.id).localeCompare(String(a.id), undefined, { numeric: true });
 }
 
 // Retorna true se salvou. Em caso de falha o aviso já foi mostrado por executar().
