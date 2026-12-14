@@ -13,6 +13,7 @@ import { carregarAniversarios, iniciarEventosAniversarios, renderizarAniversario
 import { renderizarCalendario } from './modules/calendar.js';
 import { carregarPlanejamento, iniciarEventosPlanejamento, iniciarRecolhimentoSemana, destacarDiaAtual } from './modules/planning.js';
 import { iniciarRelogio } from './modules/relogio.js';
+import { zerarSemanaSeNecessario, segundaDaSemana } from './modules/semana.js';
 
 const telaLogin = document.getElementById('tela-login');
 const dashboardApp = document.getElementById('dashboard-app');
@@ -34,15 +35,37 @@ function mostrarDashboard() {
   carregarProjetos();
   carregarTimebox();
   carregarFinanceiro();
-  carregarHabitos();
+  carregarSemana();            // hábitos e focos (zera antes, se a semana virou)
   carregarConsultas();
   carregarCursos();
   carregarAniversarios();
-  carregarPlanejamento();
   renderizarCalendario();
   // Logar de novo depois da meia-noite (Sair → Entrar) também precisa atualizar o dia destacado
   destacarDiaAtual();
   diaRenderizado = new Date().toDateString();
+  semanaRenderizada = segundaDaSemana();
+}
+
+// ==================================
+// SEMANA NOVA (segunda-feira)
+// ==================================
+let zeragemPendente = false;
+
+// Zera antes de carregar, para a tela já mostrar a semana nova
+async function carregarSemana() {
+  ({ pendente: zeragemPendente } = await zerarSemanaSeNecessario());
+  carregarHabitos();
+  carregarPlanejamento();
+}
+
+// Nova tentativa depois de uma falha: sem repetir o aviso e só recarrega se algo mudou
+async function retentarZeragem() {
+  const { pendente, zerou } = await zerarSemanaSeNecessario({ silencioso: true });
+  zeragemPendente = pendente;
+  if (zerou) {
+    carregarHabitos();
+    carregarPlanejamento();
+  }
 }
 
 function mostrarLogin() {
@@ -57,6 +80,7 @@ function mostrarLogin() {
 // e "Vence: Hoje" continuariam no dia anterior.
 // ==================================
 let diaRenderizado = new Date().toDateString();
+let semanaRenderizada = segundaDaSemana();
 
 function verificarViradaDoDia() {
   // Deslogado: o login redesenha tudo ao entrar
@@ -65,14 +89,25 @@ function verificarViradaDoDia() {
   if (document.querySelector('dialog[open]')) return;
 
   const hoje = new Date().toDateString();
-  if (hoje === diaRenderizado) return;
+  if (hoje === diaRenderizado) {
+    if (zeragemPendente) retentarZeragem();
+    return;
+  }
   diaRenderizado = hoje;
 
   renderizarCalendario();      // também troca o mês/ano no título
   destacarDiaAtual();
   renderizarFinanceiro();      // "Hoje/Ontem/Amanhã" e o vermelho de vencidas (usa os dados já carregados)
   renderizarAniversarios();    // inclusive a troca de mês (usa os dados já carregados)
-  carregarTimebox();           // únicas consultas ao servidor: os 3 dias visíveis mudaram
+  carregarTimebox();           // os 3 dias visíveis mudaram
+
+  // Domingo → segunda: zera e relê do servidor (outro aparelho pode já ter zerado)
+  if (segundaDaSemana() !== semanaRenderizada) {
+    semanaRenderizada = segundaDaSemana();
+    carregarSemana();
+  } else if (zeragemPendente) {
+    retentarZeragem();
+  }
 }
 
 // Comparar a data a cada minuto é mais robusto que agendar um setTimeout até a meia-noite
